@@ -1,5 +1,6 @@
 import { Navigation } from './components/Navigation';
 import { FilterBar } from './components/FilterBar';
+import { TrafficSourcesSection } from './components/TrafficSourcesSection';
 import { MetricsSection } from './components/MetricsSection';
 import { SegmentsSection } from './components/SegmentsSection';
 import { dashboardData } from './data/dashboardData';
@@ -19,16 +20,7 @@ function App() {
       <Navigation />
       <FilterBar />
 
-      <div className="info-box">
-        <div className="info-icon">👋</div>
-        <div className="info-content">
-          <strong>HELLO THERE!</strong>
-          <p>Start by working through the metrics map and use the segment tables to gather context.</p>
-          <p>Metrics in <span className="red">red</span> are <strong>below the target rate</strong>.</p>
-          <p>Metrics in <span className="yellow">yellow</span> are <strong>potentially an error</strong>.</p>
-          <p>You can go a layer deeper by opening pages for different metrics on the map or using the navigation</p>
-        </div>
-      </div>
+      <TrafficSourcesSection trafficSources={dashboardData.trafficSources} />
 
       <div className="dashboard-content">
         <MetricsSection

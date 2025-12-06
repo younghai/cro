@@ -1,58 +1,82 @@
 import { DashboardData } from '../types';
 
 export const dashboardData: DashboardData = {
+  trafficSources: [
+    { name: 'AI', value: 55, changePercentage: 37.5, isIncrease: true },
+    { name: 'Direct', value: 1593, changePercentage: 35.1, isIncrease: true },
+    { name: 'Referral', value: 166, changePercentage: 16.1, isIncrease: true },
+    { name: 'Social', value: 12, changePercentage: 60.0, isIncrease: false },
+    { name: 'Organic', value: 4782, changePercentage: 9.3, isIncrease: true },
+    { name: 'Email', value: 7, changePercentage: 65.2, isIncrease: false },
+    { name: 'Paid', value: 2, changePercentage: 66.7, isIncrease: false }
+  ],
   metrics: {
-    totalRevenue: 1210.00,
-    arpu: 0.19,
-    averageOrderValue: 86.43,
-    cvr: 0.22,
-    purchases: 14,
-    beginCheckout: 28,
-    addToCart: 41,
-    productViews: 1012,
-    landing: 6359,
-    users: 6393
+    totalRevenue: 1303.70,
+    purchases: 15,
+    purchasesChange: 7.1,
+    purchasesIncrease: true,
+    beginCheckout: 24,
+    beginCheckoutChange: 14.3,
+    beginCheckoutIncrease: false,
+    addToCart: 29,
+    addToCartChange: 29.3,
+    addToCartIncrease: false,
+    productViews: 1105,
+    productViewsChange: 9.2,
+    productViewsIncrease: true,
+    landing: 6719,
+    landingChange: 5.7,
+    landingIncrease: true,
+    users: 6859,
+    usersChange: 7.3,
+    usersIncrease: true
   },
   funnelSteps: [
     {
+      name: 'Users → Purchases',
+      value: 0.22,
+      targetPercentage: 0,
+      status: 'neutral'
+    },
+    {
       name: 'Begin Checkout → Purchase',
-      value: 50.0,
+      value: 62.5,
       targetPercentage: 45,
       status: 'above'
     },
     {
       name: 'Add to Cart → Begin Checkout',
-      value: 68.3,
+      value: 82.8,
       targetPercentage: 40,
       status: 'above'
     },
     {
       name: 'Product View → Add to Cart',
-      value: 4.1,
+      value: 2.6,
       targetPercentage: 12,
       status: 'below'
     },
     {
       name: 'Landing → Product View',
-      value: 15.9,
+      value: 16.4,
       targetPercentage: 50,
       status: 'below'
     },
     {
       name: 'Homepage → Product View',
-      value: 17.06,
+      value: 17.23,
       targetPercentage: 50,
       status: 'below'
     },
     {
       name: 'Collections LP → Product View',
-      value: 33.37,
+      value: 36.82,
       targetPercentage: 50,
       status: 'below'
     },
     {
       name: 'Custom LPs → Product View',
-      value: 29.1,
+      value: 25.4,
       targetPercentage: 50,
       status: 'below'
     }

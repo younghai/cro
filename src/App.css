@@ -156,6 +156,51 @@ body {
   font-weight: 500;
 }
 
+.traffic-sources-section {
+  background-color: white;
+  padding: 20px 40px;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.traffic-source-card {
+  background-color: white;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  padding: 16px;
+  min-width: 140px;
+  text-align: center;
+}
+
+.source-label {
+  font-size: 11px;
+  color: #5f6368;
+  margin-bottom: 8px;
+}
+
+.source-value {
+  font-size: 20px;
+  font-weight: 500;
+  color: #202124;
+  margin-bottom: 6px;
+}
+
+.source-change {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.source-change.increase {
+  color: #34a853;
+}
+
+.source-change.decrease {
+  color: #d93025;
+}
+
 .dashboard-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -180,6 +225,121 @@ body {
   color: #202124;
   margin-bottom: 20px;
   letter-spacing: 0.5px;
+}
+
+.funnel-container {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.funnel-left {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.funnel-step {
+  background-color: white;
+  border: 1px solid #dadce0;
+  border-left: 4px solid #d93025;
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.funnel-step.above {
+  border-left-color: #34a853;
+  background-color: #f0f9f1;
+}
+
+.funnel-step.below {
+  border-left-color: #d93025;
+  background-color: #fef7f0;
+}
+
+.funnel-step.neutral {
+  border-left-color: #5f6368;
+  background-color: #f8f9fa;
+}
+
+.step-label {
+  font-size: 11px;
+  color: #5f6368;
+  margin-bottom: 4px;
+}
+
+.step-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #202124;
+  margin-bottom: 4px;
+}
+
+.step-target {
+  font-size: 10px;
+  color: #5f6368;
+}
+
+.funnel-visual {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.funnel-svg {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+}
+
+.funnel-right {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.funnel-right .metric-card {
+  background-color: white;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.card-change {
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+.card-change.increase {
+  color: #34a853;
+}
+
+.card-change.decrease {
+  color: #d93025;
+}
+
+.revenue-card {
+  background-color: white;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  padding: 16px;
+  text-align: center;
+  margin-top: 20px;
+}
+
+.revenue-label {
+  font-size: 11px;
+  color: #5f6368;
+  margin-bottom: 8px;
+}
+
+.revenue-value {
+  font-size: 24px;
+  font-weight: 600;
+  color: #202124;
 }
 
 .metrics-flow {

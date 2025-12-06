@@ -1,14 +1,33 @@
+export interface TrafficSource {
+  name: string;
+  value: number;
+  changePercentage: number;
+  isIncrease: boolean;
+}
+
 export interface MetricsSummary {
   totalRevenue: number;
-  arpu: number;
-  averageOrderValue: number;
-  cvr: number;
+  arpu?: number;
+  averageOrderValue?: number;
+  cvr?: number;
   purchases: number;
+  purchasesChange: number;
+  purchasesIncrease: boolean;
   beginCheckout: number;
+  beginCheckoutChange: number;
+  beginCheckoutIncrease: boolean;
   addToCart: number;
+  addToCartChange: number;
+  addToCartIncrease: boolean;
   productViews: number;
+  productViewsChange: number;
+  productViewsIncrease: boolean;
   landing: number;
+  landingChange: number;
+  landingIncrease: boolean;
   users: number;
+  usersChange: number;
+  usersIncrease: boolean;
 }
 
 export interface FunnelStep {
@@ -46,6 +65,7 @@ export interface NewReturningSegment extends SegmentRow {
 }
 
 export interface DashboardData {
+  trafficSources: TrafficSource[];
   metrics: MetricsSummary;
   funnelSteps: FunnelStep[];
   deviceSegments: DeviceSegment[];
