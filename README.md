@@ -4,10 +4,16 @@ A clone of the Looker Studio CRO (Conversion Rate Optimization) funnel dashboard
 
 ## Features
 
-- **BY METRICS Section**: Visual funnel flow showing user journey from landing to purchase
-  - Total revenue, ARPU, Average Order Value
-  - CVR (Conversion Rate) tracking
-  - Funnel conversion rates with target comparisons
+- **Traffic Sources Section**: Overview cards showing user counts from different traffic sources
+  - AI, Direct, Referral, Social, Organic, Email, Paid
+  - Percentage change indicators with up/down arrows
+  - Color-coded increases (green) and decreases (red)
+
+- **Funnel Visualization**: Interactive funnel showing the conversion journey
+  - Left: Conversion rate steps with target comparisons
+  - Center: Visual funnel representation
+  - Right: Key metrics (Users, Landing, Product views, Add to Cart, Begin Checkout, Purchases)
+  - Total revenue display at bottom
   - Color-coded metrics (green for above target, red for below target)
 
 - **BY SEGMENTS Section**: Detailed breakdown tables showing:
@@ -21,7 +27,7 @@ A clone of the Looker Studio CRO (Conversion Rate Optimization) funnel dashboard
   - Device category
   - Source/medium
   - Landing category
-  - Date range selector
+  - Date range selector with comparison data
 
 ## Tech Stack
 
@@ -67,7 +73,8 @@ cro/
 │   │   ├── FilterBar.tsx
 │   │   ├── MetricsSection.tsx
 │   │   ├── Navigation.tsx
-│   │   └── SegmentsSection.tsx
+│   │   ├── SegmentsSection.tsx
+│   │   └── TrafficSourcesSection.tsx
 │   ├── data/
 │   │   └── dashboardData.ts
 │   ├── App.tsx
