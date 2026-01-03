@@ -1,0 +1,437 @@
+/**
+ * BackendDevAgent - 백엔드 개발 에이전트
+ *
+ * API, 모델, 서비스 레이어 등 백엔드 코드를 생성합니다.
+ */
+
+import { BaseAgent } from './BaseAgent';
+import {
+  AgentType,
+  AgentTask,
+  AgentResult,
+  BackendDevelopment,
+  APIEndpoint,
+  GeneratedFile,
+  RequirementAnalysis,
+  DatabaseDesign,
+} from './types';
+
+export class BackendDevAgent extends BaseAgent {
+  constructor() {
+    super(
+      AgentType.BACKEND_DEV,
+      'Backend Developer Agent',
+      'API, 모델, 서비스 레이어 등 백엔드 코드를 생성합니다'
+    );
+  }
+
+  protected async onInitialize(): Promise<void> {
+    this.log('Backend Developer initialized');
+  }
+
+  protected async onExecute(task: AgentTask): Promise<AgentResult> {
+    const { analysis, dbDesign } = task.input as {
+      analysis: RequirementAnalysis;
+      dbDesign: DatabaseDesign;
+    };
+
+    if (!analysis || !dbDesign) {
+      return this.failure('Missing analysis or database design');
+    }
+
+    this.log('Starting backend development...');
+
+    try {
+      const backend = await this.developBackend(analysis, dbDesign);
+      return this.success(backend);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      return this.failure(errorMessage);
+    }
+  }
+
+  /**
+   * 백엔드 개발
+   */
+  private async developBackend(
+    analysis: RequirementAnalysis,
+    dbDesign: DatabaseDesign
+  ): Promise<BackendDevelopment> {
+    this.log('Generating backend code...');
+
+    const apis: APIEndpoint[] = [];
+    const models: string[] = [];
+    const services: string[] = [];
+    const controllers: string[] = [];
+    const middleware: string[] = [];
+    const files: GeneratedFile[] = [];
+
+    // 엔티티별 CRUD API 생성
+    for (const entity of dbDesign.entities) {
+      const entityName = entity.name;
+      const resourcePath = `/${entity.tableName}`;
+
+      // API 엔드포인트 정의
+      apis.push(
+        {
+          method: 'GET',
+          path: resourcePath,
+          description: `Get all ${entityName} records`,
+          authentication: true,
+          responseBody: { type: 'array', items: entityName },
+        },
+        {
+          method: 'GET',
+          path: `${resourcePath}/:id`,
+          description: `Get ${entityName} by ID`,
+          authentication: true,
+          responseBody: { type: entityName },
+        },
+        {
+          method: 'POST',
+          path: resourcePath,
+          description: `Create new ${entityName}`,
+          authentication: true,
+          requestBody: { type: `Create${entityName}DTO` },
+          responseBody: { type: entityName },
+        },
+        {
+          method: 'PUT',
+          path: `${resourcePath}/:id`,
+          description: `Update ${entityName}`,
+          authentication: true,
+          requestBody: { type: `Update${entityName}DTO` },
+          responseBody: { type: entityName },
+        },
+        {
+          method: 'DELETE',
+          path: `${resourcePath}/:id`,
+          description: `Delete ${entityName}`,
+          authentication: true,
+          responseBody: { success: 'boolean' },
+        }
+      );
+
+      // Model 파일 생성
+      const modelCode = this.generateModel(entity);
+      files.push({
+        path: `src/models/${entityName}.ts`,
+        content: modelCode,
+        type: 'model',
+      });
+      models.push(`${entityName}Model`);
+
+      // Service 파일 생성
+      const serviceCode = this.generateService(entityName, entity.tableName);
+      files.push({
+        path: `src/services/${entityName}Service.ts`,
+        content: serviceCode,
+        type: 'service',
+      });
+      services.push(`${entityName}Service`);
+
+      // Controller 파일 생성
+      const controllerCode = this.generateController(entityName);
+      files.push({
+        path: `src/controllers/${entityName}Controller.ts`,
+        content: controllerCode,
+        type: 'controller',
+      });
+      controllers.push(`${entityName}Controller`);
+    }
+
+    // 미들웨어 생성
+    const authMiddleware = this.generateAuthMiddleware();
+    files.push({
+      path: 'src/middleware/auth.ts',
+      content: authMiddleware,
+      type: 'middleware',
+    });
+    middleware.push('authMiddleware');
+
+    const errorMiddleware = this.generateErrorMiddleware();
+    files.push({
+      path: 'src/middleware/errorHandler.ts',
+      content: errorMiddleware,
+      type: 'middleware',
+    });
+    middleware.push('errorHandler');
+
+    // 메인 앱 파일 생성
+    const appCode = this.generateApp(controllers);
+    files.push({
+      path: 'src/app.ts',
+      content: appCode,
+      type: 'other',
+    });
+
+    this.log(`Backend development complete: ${apis.length} APIs, ${models.length} models`);
+
+    return {
+      apis,
+      models,
+      services,
+      controllers,
+      middleware,
+      files,
+    };
+  }
+
+  /**
+   * Model 코드 생성
+   */
+  private generateModel(entity: any): string {
+    return `/**
+ * ${entity.name} Model
+ * Generated by BackendDevAgent
+ */
+
+export interface ${entity.name} {
+${entity.columns.map((col: any) => `  ${col.name}: ${this.mapTypeToTS(col.type)};`).join('\n')}
+}
+
+export interface Create${entity.name}DTO {
+${entity.columns.filter((col: any) => col.name !== 'id' && col.name !== 'createdAt' && col.name !== 'updatedAt').map((col: any) => `  ${col.name}${col.nullable ? '?' : ''}: ${this.mapTypeToTS(col.type)};`).join('\n')}
+}
+
+export interface Update${entity.name}DTO {
+${entity.columns.filter((col: any) => col.name !== 'id' && col.name !== 'createdAt' && col.name !== 'updatedAt').map((col: any) => `  ${col.name}?: ${this.mapTypeToTS(col.type)};`).join('\n')}
+}
+`;
+  }
+
+  /**
+   * Service 코드 생성
+   */
+  private generateService(entityName: string, tableName: string): string {
+    return `/**
+ * ${entityName} Service
+ * Generated by BackendDevAgent
+ */
+
+import { ${entityName}, Create${entityName}DTO, Update${entityName}DTO } from '../models/${entityName}';
+import { db } from '../database';
+
+export class ${entityName}Service {
+  async findAll(): Promise<${entityName}[]> {
+    return db.query('SELECT * FROM ${tableName}');
+  }
+
+  async findById(id: string): Promise<${entityName} | null> {
+    const result = await db.query('SELECT * FROM ${tableName} WHERE id = $1', [id]);
+    return result[0] || null;
+  }
+
+  async create(data: Create${entityName}DTO): Promise<${entityName}> {
+    const columns = Object.keys(data).join(', ');
+    const values = Object.values(data);
+    const placeholders = values.map((_, i) => \`$\${i + 1}\`).join(', ');
+
+    const result = await db.query(
+      \`INSERT INTO ${tableName} (\${columns}) VALUES (\${placeholders}) RETURNING *\`,
+      values
+    );
+    return result[0];
+  }
+
+  async update(id: string, data: Update${entityName}DTO): Promise<${entityName} | null> {
+    const entries = Object.entries(data);
+    const setClause = entries.map(([key], i) => \`\${key} = $\${i + 2}\`).join(', ');
+    const values = [id, ...entries.map(([, val]) => val)];
+
+    const result = await db.query(
+      \`UPDATE ${tableName} SET \${setClause} WHERE id = $1 RETURNING *\`,
+      values
+    );
+    return result[0] || null;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await db.query('DELETE FROM ${tableName} WHERE id = $1', [id]);
+    return result.rowCount > 0;
+  }
+}
+`;
+  }
+
+  /**
+   * Controller 코드 생성
+   */
+  private generateController(entityName: string): string {
+    return `/**
+ * ${entityName} Controller
+ * Generated by BackendDevAgent
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { ${entityName}Service } from '../services/${entityName}Service';
+
+const service = new ${entityName}Service();
+
+export class ${entityName}Controller {
+  async getAll(req: Request, res: Response, next: NextFunction) {
+    try {
+      const items = await service.findAll();
+      res.json(items);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const item = await service.findById(id);
+
+      if (!item) {
+        return res.status(404).json({ error: '${entityName} not found' });
+      }
+
+      res.json(item);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async create(req: Request, res: Response, next: NextFunction) {
+    try {
+      const item = await service.create(req.body);
+      res.status(201).json(item);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async update(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const item = await service.update(id, req.body);
+
+      if (!item) {
+        return res.status(404).json({ error: '${entityName} not found' });
+      }
+
+      res.json(item);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async delete(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const success = await service.delete(id);
+
+      if (!success) {
+        return res.status(404).json({ error: '${entityName} not found' });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+`;
+  }
+
+  /**
+   * Auth 미들웨어 생성
+   */
+  private generateAuthMiddleware(): string {
+    return `/**
+ * Authentication Middleware
+ * Generated by BackendDevAgent
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+
+export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+
+    if (!token) {
+      return res.status(401).json({ error: 'No token provided' });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+    (req as any).user = decoded;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+};
+`;
+  }
+
+  /**
+   * Error 미들웨어 생성
+   */
+  private generateErrorMiddleware(): string {
+    return `/**
+ * Error Handler Middleware
+ * Generated by BackendDevAgent
+ */
+
+import { Request, Response, NextFunction } from 'express';
+
+export const errorHandler = (err: Error, req: Request, res: Response, next: NextFunction) => {
+  console.error('Error:', err);
+
+  res.status(500).json({
+    error: 'Internal server error',
+    message: process.env.NODE_ENV === 'development' ? err.message : undefined,
+  });
+};
+`;
+  }
+
+  /**
+   * App 파일 생성
+   */
+  private generateApp(controllers: string[]): string {
+    return `/**
+ * Express Application
+ * Generated by BackendDevAgent
+ */
+
+import express from 'express';
+import cors from 'cors';
+import { authMiddleware } from './middleware/auth';
+import { errorHandler } from './middleware/errorHandler';
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Routes
+${controllers.map(c => `// ${c} routes will be registered here`).join('\n')}
+
+// Error handler
+app.use(errorHandler);
+
+export default app;
+`;
+  }
+
+  /**
+   * SQL 타입을 TypeScript 타입으로 매핑
+   */
+  private mapTypeToTS(sqlType: string): string {
+    const type = sqlType.toLowerCase();
+    if (type.includes('varchar') || type.includes('text')) return 'string';
+    if (type.includes('int') || type.includes('numeric') || type.includes('decimal')) return 'number';
+    if (type.includes('bool')) return 'boolean';
+    if (type.includes('timestamp') || type.includes('date')) return 'Date';
+    if (type.includes('json')) return 'any';
+    if (type.includes('uuid')) return 'string';
+    return 'any';
+  }
+
+  protected async onCleanup(): Promise<void> {
+    this.log('Backend Developer cleaned up');
+  }
+}
