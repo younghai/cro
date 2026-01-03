@@ -231,7 +231,10 @@ export class FrontendDevAgent extends BaseAgent {
     for (const api of apis) {
       const parts = api.path.split('/').filter(p => p && !p.startsWith(':'));
       if (parts.length > 0) {
-        const resource = parts[0].charAt(0).toUpperCase() + parts[0].slice(1, -1); // Remove 's'
+        // 복수형을 단수형으로 변환 (예: users → User, posts → Post)
+        const pluralForm = parts[0];
+        const singularForm = pluralForm.endsWith('s') ? pluralForm.slice(0, -1) : pluralForm;
+        const resource = singularForm.charAt(0).toUpperCase() + singularForm.slice(1);
         resources.add(resource);
       }
     }

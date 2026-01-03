@@ -5,6 +5,7 @@
  */
 
 import { AgentFactory } from './AgentFactory';
+import { AgentType, TaskPriority, AgentStatus, AgentTask } from './types';
 
 /**
  * 전체 파이프라인 실행 예제
@@ -136,14 +137,14 @@ async function runIndividualAgent() {
   try {
     // 요구사항 분석 에이전트만 사용
     console.log('Creating Requirement Analyzer Agent...');
-    const analyzer = await factory.createAgent('requirement-analyzer' as any);
+    const analyzer = await factory.createAgent(AgentType.REQUIREMENT_ANALYZER);
 
-    const task = {
+    const task: AgentTask = {
       id: 'task-1',
       type: 'analyze',
       description: 'Analyze user requirements',
-      priority: 'high' as any,
-      status: 'pending' as any,
+      priority: TaskPriority.HIGH,
+      status: AgentStatus.WAITING,
       input: {
         requirement: 'Build a todo app with user authentication',
       },

@@ -233,7 +233,15 @@ export class OrchestratorAgent extends BaseAgent implements IOrchestrator {
    */
   getPipelineStatus(): PipelineStatus {
     if (!this.currentPipeline) {
-      throw new Error('No active pipeline');
+      // 파이프라인이 없을 경우 기본 상태 반환
+      return {
+        id: 'none',
+        status: AgentStatus.IDLE,
+        currentPhase: 'idle',
+        tasks: [],
+        startedAt: new Date(),
+        progress: 0,
+      };
     }
     return { ...this.currentPipeline };
   }

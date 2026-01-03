@@ -13,7 +13,7 @@ import { BackendUnitTesterAgent } from './BackendUnitTesterAgent';
 import { ApiIntegrationTesterAgent } from './ApiIntegrationTesterAgent';
 import { FrontendDevAgent } from './FrontendDevAgent';
 import { FrontendComponentTesterAgent } from './FrontendComponentTesterAgent';
-import { AgentType } from './types';
+import { AgentType, AgentStatus } from './types';
 
 export class AgentFactory {
   private static instance: AgentFactory;
@@ -153,8 +153,8 @@ export class AgentFactory {
   /**
    * 에이전트 상태 확인
    */
-  getAgentStatuses(): Record<string, string> {
-    const statuses: Record<string, string> = {};
+  getAgentStatuses(): Record<string, AgentStatus> {
+    const statuses: Record<string, AgentStatus> = {};
 
     for (const [type, agent] of this.agents.entries()) {
       statuses[type] = agent.getStatus();
