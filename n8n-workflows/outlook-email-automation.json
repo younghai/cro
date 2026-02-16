@@ -1,0 +1,418 @@
+{
+  "name": "Outlook 메일 자동 분류 시스템",
+  "nodes": [
+    {
+      "parameters": {
+        "event": "messageReceived",
+        "folderId": "inbox"
+      },
+      "id": "trigger-outlook",
+      "name": "Outlook 메일 수신",
+      "type": "n8n-nodes-base.microsoftOutlookTrigger",
+      "typeVersion": 1,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 메일 정보 추출\nconst subject = $input.item.json.subject?.toLowerCase() || '';\nconst body = $input.item.json.bodyPreview?.toLowerCase() || '';\nconst from = $input.item.json.from?.emailAddress?.address?.toLowerCase() || '';\nconst fromName = $input.item.json.from?.emailAddress?.name?.toLowerCase() || '';\nconst hasAttachments = $input.item.json.hasAttachments || false;\nconst importance = $input.item.json.importance || 'normal';\nconst text = subject + ' ' + body;\n\n// ========== JUNK 필터 ==========\nconst junkDomains = ['.xyz', '.top', '.click', '.loan', '.work', '.gq', '.ml', '.cf'];\nconst junkKeywords = ['unsubscribe', 'lottery', 'winner', 'prize', 'free money', '무료', '당첨', '대출'];\n\nlet isJunk = false;\njunkDomains.forEach(domain => {\n  if (from.endsWith(domain)) isJunk = true;\n});\njunkKeywords.forEach(keyword => {\n  if (text.includes(keyword) && text.length < 500) isJunk = true;\n});\n\nif (isJunk) {\n  return {\n    ...($input.item.json),\n    category: 'junk',\n    priority: 'P4',\n    categoryKr: '정크메일',\n    action: 'move_to_junk'\n  };\n}\n\n// ========== 우선순위 판정 ==========\nconst urgentKeywords = /긴급|urgent|asap|즉시|급함|시급|emergency/i;\nconst isUrgent = urgentKeywords.test(text) || importance === 'high';\n\n// VIP 발신자 목록 (필요시 수정)\nconst vipSenders = ['ceo@', 'director@', 'boss@', '대표', '사장', '이사'];\nconst isVIP = vipSenders.some(vip => from.includes(vip) || fromName.includes(vip));\n\nlet priority = 'P3'; // 기본: 보통\nif (isUrgent) priority = 'P1';\nelse if (isVIP) priority = 'P2';\n\n// ========== 카테고리 분류 ==========\nlet category = 'etc';\nlet categoryKr = '기타';\nlet action = 'move_only';\n\n// 1. 견적요청\nif (/견적|quotation|rfq|단가|quote|pricing|가격문의|price inquiry/i.test(text)) {\n  category = 'rfq';\n  categoryKr = '견적요청';\n  action = 'log_and_remind';\n}\n// 2. 발주서/PO\nelse if (/발주|purchase order|p\\.?o\\.?[^a-z]|주문서|order confirmation|발주서/i.test(text)) {\n  category = 'po';\n  categoryKr = '발주서';\n  action = 'log_and_notify';\n}\n// 3. 계산서/Invoice\nelse if (/계산서|invoice|세금계산서|청구서|billing|tax invoice|거래명세/i.test(text)) {\n  category = 'invoice';\n  categoryKr = '계산서';\n  action = 'save_attachment';\n}\n// 4. 승인/결재 요청\nelse if (/승인|결재|approval|검토요청|품의|기안|결재바람/i.test(text)) {\n  category = 'approval';\n  categoryKr = '승인요청';\n  action = 'urgent_notify';\n}\n// 5. 업무지시\nelse if (/요청드|지시|처리바람|확인바람|검토바람|조치|업무요청|처리요청|요청합니다/i.test(text)) {\n  category = 'task';\n  categoryKr = '업무지시';\n  action = 'create_todo';\n}\n// 6. 회의/미팅\nelse if (/회의|미팅|meeting|일정|초대|zoom|teams 모임|webex|conference|스케줄/i.test(text)) {\n  category = 'meeting';\n  categoryKr = '회의요청';\n  action = 'check_calendar';\n}\n// 7. 배송/납품\nelse if (/배송|납품|출고|tracking|delivery|운송|택배|도착예정|shipped|출하/i.test(text)) {\n  category = 'delivery';\n  categoryKr = '배송납품';\n  action = 'log_delivery';\n}\n// 8. 공지/안내\nelse if (/공지|안내|notice|변경사항|알림|뉴스레터|newsletter|소식/i.test(text)) {\n  category = 'notice';\n  categoryKr = '공지안내';\n  priority = 'P4';\n  action = 'move_only';\n}\n\n// 첨부파일 정보\nconst attachmentInfo = hasAttachments ? 'has_attachment' : 'no_attachment';\n\nreturn {\n  ...($input.item.json),\n  category,\n  categoryKr,\n  priority,\n  action,\n  attachmentInfo,\n  processedAt: new Date().toISOString()\n};"
+      },
+      "id": "code-classify",
+      "name": "메일 분류 및 우선순위",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputKey": "junk",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "junk", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "rfq",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "rfq", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "po",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "po", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "invoice",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "invoice", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "approval",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "approval", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "task",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "task", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "meeting",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "meeting", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "delivery",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "delivery", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "notice",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "notice", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            },
+            {
+              "outputKey": "etc",
+              "conditions": {
+                "options": { "caseSensitive": false },
+                "conditions": [
+                  { "leftValue": "={{ $json.category }}", "rightValue": "etc", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "switch-category",
+      "name": "카테고리 분기",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [700, 400]
+    },
+    {
+      "parameters": {
+        "folderId": "junkemail",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-junk",
+      "name": "Junk 폴더 이동",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 0],
+      "credentials": { "microsoftOutlookOAuth2Api": { "id": "outlook-cred", "name": "Outlook OAuth2" } }
+    },
+    {
+      "parameters": {
+        "folderId": "견적요청",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-rfq",
+      "name": "견적요청 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 100]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "견적요청",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "날짜": "={{ $json.processedAt }}",
+            "발신자": "={{ $json.from.emailAddress.address }}",
+            "제목": "={{ $json.subject }}",
+            "우선순위": "={{ $json.priority }}",
+            "상태": "대기중",
+            "회신여부": "미회신"
+          }
+        }
+      },
+      "id": "log-rfq-sheet",
+      "name": "견적요청 시트 기록",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1180, 100]
+    },
+    {
+      "parameters": {
+        "folderId": "발주서",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-po",
+      "name": "발주서 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 200]
+    },
+    {
+      "parameters": {
+        "channel": "#sales-alerts",
+        "text": ":package: *새 발주서 수신*\n발신자: {{ $json.from.emailAddress.address }}\n제목: {{ $json.subject }}\n우선순위: {{ $json.priority }}"
+      },
+      "id": "notify-po-slack",
+      "name": "발주서 Slack 알림",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1180, 200]
+    },
+    {
+      "parameters": {
+        "folderId": "계산서",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-invoice",
+      "name": "계산서 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false },
+          "conditions": [
+            { "leftValue": "={{ $json.hasAttachments }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }
+          ]
+        }
+      },
+      "id": "if-has-attachment",
+      "name": "첨부파일 확인",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "messageId": "={{ $json.id }}",
+        "downloadAttachments": true
+      },
+      "id": "get-attachments",
+      "name": "첨부파일 다운로드",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [1400, 280]
+    },
+    {
+      "parameters": {
+        "driveId": "YOUR_ONEDRIVE_ID",
+        "folderId": "계산서_자동저장",
+        "fileName": "={{ $json.subject }}_{{ $now.format('yyyyMMdd') }}.pdf"
+      },
+      "id": "save-to-onedrive",
+      "name": "OneDrive 저장",
+      "type": "n8n-nodes-base.microsoftOneDrive",
+      "typeVersion": 1,
+      "position": [1620, 280]
+    },
+    {
+      "parameters": {
+        "folderId": "승인요청",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-approval",
+      "name": "승인요청 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 400]
+    },
+    {
+      "parameters": {
+        "channel": "#approval-urgent",
+        "text": ":rotating_light: *긴급 승인 요청*\n발신자: {{ $json.from.emailAddress.address }}\n제목: {{ $json.subject }}\n즉시 확인이 필요합니다!"
+      },
+      "id": "notify-approval-slack",
+      "name": "승인요청 긴급알림",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1180, 400]
+    },
+    {
+      "parameters": {
+        "folderId": "업무지시",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-task",
+      "name": "업무지시 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 500]
+    },
+    {
+      "parameters": {
+        "listId": "YOUR_TODO_LIST_ID",
+        "title": "={{ $json.subject }}",
+        "body": "발신자: {{ $json.from.emailAddress.address }}\n\n{{ $json.bodyPreview }}",
+        "importance": "={{ $json.priority === 'P1' ? 'high' : 'normal' }}"
+      },
+      "id": "create-todo",
+      "name": "To-Do 생성",
+      "type": "n8n-nodes-base.microsoftToDo",
+      "typeVersion": 1,
+      "position": [1180, 500]
+    },
+    {
+      "parameters": {
+        "folderId": "회의요청",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-meeting",
+      "name": "회의요청 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 600]
+    },
+    {
+      "parameters": {
+        "folderId": "배송납품",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-delivery",
+      "name": "배송납품 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 700]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "배송현황",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "날짜": "={{ $json.processedAt }}",
+            "발신자": "={{ $json.from.emailAddress.address }}",
+            "제목": "={{ $json.subject }}",
+            "상태": "배송중"
+          }
+        }
+      },
+      "id": "log-delivery-sheet",
+      "name": "배송현황 시트 기록",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1180, 700]
+    },
+    {
+      "parameters": {
+        "folderId": "공지안내",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-notice",
+      "name": "공지안내 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 800]
+    },
+    {
+      "parameters": {
+        "folderId": "기타",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "move-etc",
+      "name": "기타 폴더",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [960, 900]
+    }
+  ],
+  "connections": {
+    "Outlook 메일 수신": {
+      "main": [[{ "node": "메일 분류 및 우선순위", "type": "main", "index": 0 }]]
+    },
+    "메일 분류 및 우선순위": {
+      "main": [[{ "node": "카테고리 분기", "type": "main", "index": 0 }]]
+    },
+    "카테고리 분기": {
+      "main": [
+        [{ "node": "Junk 폴더 이동", "type": "main", "index": 0 }],
+        [{ "node": "견적요청 폴더", "type": "main", "index": 0 }],
+        [{ "node": "발주서 폴더", "type": "main", "index": 0 }],
+        [{ "node": "계산서 폴더", "type": "main", "index": 0 }],
+        [{ "node": "승인요청 폴더", "type": "main", "index": 0 }],
+        [{ "node": "업무지시 폴더", "type": "main", "index": 0 }],
+        [{ "node": "회의요청 폴더", "type": "main", "index": 0 }],
+        [{ "node": "배송납품 폴더", "type": "main", "index": 0 }],
+        [{ "node": "공지안내 폴더", "type": "main", "index": 0 }],
+        [{ "node": "기타 폴더", "type": "main", "index": 0 }]
+      ]
+    },
+    "견적요청 폴더": {
+      "main": [[{ "node": "견적요청 시트 기록", "type": "main", "index": 0 }]]
+    },
+    "발주서 폴더": {
+      "main": [[{ "node": "발주서 Slack 알림", "type": "main", "index": 0 }]]
+    },
+    "계산서 폴더": {
+      "main": [[{ "node": "첨부파일 확인", "type": "main", "index": 0 }]]
+    },
+    "첨부파일 확인": {
+      "main": [
+        [{ "node": "첨부파일 다운로드", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "첨부파일 다운로드": {
+      "main": [[{ "node": "OneDrive 저장", "type": "main", "index": 0 }]]
+    },
+    "승인요청 폴더": {
+      "main": [[{ "node": "승인요청 긴급알림", "type": "main", "index": 0 }]]
+    },
+    "업무지시 폴더": {
+      "main": [[{ "node": "To-Do 생성", "type": "main", "index": 0 }]]
+    },
+    "배송납품 폴더": {
+      "main": [[{ "node": "배송현황 시트 기록", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "instanceId": "outlook-email-automation-v2"
+  },
+  "tags": [
+    { "name": "email" },
+    { "name": "automation" },
+    { "name": "outlook" }
+  ]
+}

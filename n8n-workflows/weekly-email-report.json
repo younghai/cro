@@ -1,0 +1,124 @@
+{
+  "name": "주간 메일 통계 리포트",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "cron-weekly",
+      "name": "매주 월요일 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "견적요청",
+        "filters": {
+          "filter": {
+            "날짜": ">={{ $now.minus({days: 7}).toISO() }}"
+          }
+        }
+      },
+      "id": "get-rfq-data",
+      "name": "견적요청 데이터",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [460, 200]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "배송현황",
+        "filters": {
+          "filter": {
+            "날짜": ">={{ $now.minus({days: 7}).toISO() }}"
+          }
+        }
+      },
+      "id": "get-delivery-data",
+      "name": "배송현황 데이터",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rfqData = $('견적요청 데이터').all();\nconst deliveryData = $('배송현황 데이터').all();\n\n// 견적요청 통계\nconst rfqTotal = rfqData.length;\nconst rfqPending = rfqData.filter(item => item.json.회신여부 === '미회신').length;\nconst rfqReplied = rfqTotal - rfqPending;\n\n// 배송 통계\nconst deliveryTotal = deliveryData.length;\n\n// 카테고리별 집계 (실제로는 더 많은 데이터 필요)\nconst report = {\n  period: `${$now.minus({days: 7}).toFormat('yyyy-MM-dd')} ~ ${$now.toFormat('yyyy-MM-dd')}`,\n  summary: {\n    견적요청: { total: rfqTotal, pending: rfqPending, replied: rfqReplied },\n    배송납품: { total: deliveryTotal }\n  },\n  alerts: [],\n  generatedAt: $now.toISO()\n};\n\n// 미회신 견적 경고\nif (rfqPending > 0) {\n  report.alerts.push(`⚠️ 미회신 견적요청 ${rfqPending}건 있음`);\n}\n\nreturn report;"
+      },
+      "id": "aggregate-stats",
+      "name": "통계 집계",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "channel": "#weekly-report",
+        "text": ":bar_chart: *주간 메일 통계 리포트*\n기간: {{ $json.period }}\n\n*견적요청*\n- 총 수신: {{ $json.summary.견적요청.total }}건\n- 회신완료: {{ $json.summary.견적요청.replied }}건\n- 미회신: {{ $json.summary.견적요청.pending }}건\n\n*배송/납품*\n- 총 수신: {{ $json.summary.배송납품.total }}건\n\n{{ $json.alerts.join('\\n') }}"
+      },
+      "id": "send-slack-report",
+      "name": "Slack 리포트 발송",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "manager@company.com",
+        "subject": "[주간 리포트] 메일 자동화 통계 - {{ $json.period }}",
+        "message": "<h2>주간 메일 통계 리포트</h2><p>기간: {{ $json.period }}</p><h3>견적요청</h3><ul><li>총 수신: {{ $json.summary.견적요청.total }}건</li><li>회신완료: {{ $json.summary.견적요청.replied }}건</li><li>미회신: {{ $json.summary.견적요청.pending }}건</li></ul><h3>배송/납품</h3><ul><li>총 수신: {{ $json.summary.배송납품.total }}건</li></ul>"
+      },
+      "id": "send-email-report",
+      "name": "이메일 리포트 발송",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [920, 450]
+    }
+  ],
+  "connections": {
+    "매주 월요일 09:00": {
+      "main": [
+        [
+          { "node": "견적요청 데이터", "type": "main", "index": 0 },
+          { "node": "배송현황 데이터", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "견적요청 데이터": {
+      "main": [[{ "node": "통계 집계", "type": "main", "index": 0 }]]
+    },
+    "배송현황 데이터": {
+      "main": [[{ "node": "통계 집계", "type": "main", "index": 0 }]]
+    },
+    "통계 집계": {
+      "main": [
+        [
+          { "node": "Slack 리포트 발송", "type": "main", "index": 0 },
+          { "node": "이메일 리포트 발송", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "weekly-email-report-v1"
+  },
+  "tags": [
+    { "name": "report" },
+    { "name": "automation" },
+    { "name": "weekly" }
+  ]
+}
